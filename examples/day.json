@@ -1,0 +1,27 @@
+{
+  "title": "周六折页手工书",
+  "pages": [
+    {"page_id": "p4", "order": 90, "direction": "upright"},
+    {"page_id": "p1", "order": 10, "direction": "upright"},
+    {"page_id": "p3", "order": 30, "direction": "upright"},
+    {"page_id": "p2", "order": 20, "direction": "upright"}
+  ],
+  "layout": {"paper": "long-edge", "front_direction": "upright", "back_direction": "turned"},
+  "batch_id": "SATURDAY-PROOF",
+  "job_id": "SATURDAY-BOOK",
+  "sheets": [
+    {"sheet_id": "SAT-A", "folio": 1, "imprint": "river-blue", "halves": [
+      {"half_id": "SAT-A-L", "cut": "left", "origin": "托盘甲左", "marks": ["outer", "J17"], "directions": ["upright"]},
+      {"half_id": "SAT-A-R", "cut": "right", "origin": "托盘甲右", "marks": ["J17", "outer"], "directions": ["upright"]}
+    ]},
+    {"sheet_id": "SAT-B", "folio": 1, "imprint": "river-blue", "halves": [
+      {"half_id": "SAT-B-L", "cut": "left", "origin": "托盘乙左", "marks": ["outer", "J21"], "directions": ["upright"]},
+      {"half_id": "SAT-B-R", "cut": "right", "origin": "托盘乙右", "marks": ["J21", "outer"], "directions": ["upright"]}
+    ]}
+  ],
+  "reject": {"sheet_id": "SAT-B", "reason": "墨迹未干"},
+  "placements": [
+    {"half_id": "SAT-A-L", "direction": "upright"},
+    {"half_id": "SAT-A-R", "direction": "upright"}
+  ]
+}

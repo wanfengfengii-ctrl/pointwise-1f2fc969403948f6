@@ -1,0 +1,50 @@
+{
+  "single": {
+    "sheets": [
+      {"sheet_id":"A","folio":1,"imprint":"blue","halves":[
+        {"half_id":"A-L","cut":"left","origin":"tray/A-L","marks":["out","x"],"directions":["upright"]},
+        {"half_id":"A-R","cut":"right","origin":"tray/A-R","marks":["x","out"],"directions":["upright"]}
+      ]},
+      {"sheet_id":"B","folio":1,"imprint":"blue","halves":[
+        {"half_id":"B-L","cut":"left","origin":"tray/B-L","marks":["out","z"],"directions":["upright"]},
+        {"half_id":"B-R","cut":"right","origin":"tray/B-R","marks":["out","y"],"directions":["upright","turned"]}
+      ]}
+    ],
+    "readings": [
+      {"reading_id":"alpha","marks":{"A-L":["out","x"],"A-R":["x","out"],"B-L":["out","z"],"B-R":["out","y"]}},
+      {"reading_id":"beta","marks":{"A-L":["out","x"],"A-R":["y","out"],"B-L":["out","z"],"B-R":["out","x"]}}
+    ]
+  },
+  "double": {
+    "sheets": [
+      {"sheet_id":"A","folio":1,"imprint":"blue","halves":[
+        {"half_id":"A-L","cut":"left","origin":"tray/A-L","marks":["out","u"],"directions":["upright"]},
+        {"half_id":"A-R","cut":"right","origin":"tray/A-R","marks":["u","t"],"directions":["upright"]}
+      ]},
+      {"sheet_id":"B","folio":1,"imprint":"blue","halves":[
+        {"half_id":"B-L","cut":"left","origin":"tray/B-L","marks":["out","u"],"directions":["upright"]},
+        {"half_id":"B-R","cut":"right","origin":"tray/B-R","marks":["v","t"],"directions":["upright"]}
+      ]},
+      {"sheet_id":"C","folio":2,"imprint":"green","halves":[
+        {"half_id":"C-L","cut":"left","origin":"tray/C-L","marks":["t","s"],"directions":["upright"]},
+        {"half_id":"C-R","cut":"right","origin":"tray/C-R","marks":["s","out"],"directions":["upright"]}
+      ]},
+      {"sheet_id":"D","folio":2,"imprint":"green","halves":[
+        {"half_id":"D-R","cut":"right","origin":"tray/D-R","marks":["q","out"],"directions":["upright"]}
+      ]}
+    ],
+    "readings": [
+      {"reading_id":"alpha","marks":{"A-L":["out","u"],"A-R":["u","t"],"B-L":["out","u"],"B-R":["v","t"],"C-L":["t","s"],"C-R":["s","out"],"D-R":["q","out"]}},
+      {"reading_id":"beta","marks":{"A-L":["out","u"],"A-R":["v","t"],"B-L":["out","v"],"B-R":["u","t"],"C-L":["t","s"],"C-R":["q","out"],"D-R":["s","out"]}}
+    ]
+  },
+  "scrap": {"sheet_id":"X","folio":1,"imprint":"blue","halves":[
+    {"half_id":"X-R","cut":"right","origin":"reject-bin/X-R","marks":["trash","out"],"directions":["upright"]}
+  ]},
+  "variants": {
+    "covered":{"stock":"single","probe_half":"A-L","scrap":true},
+    "opened":{"stock":"single","probe_half":"B-R"},
+    "blocked":{"stock":"single","probe_half":"B-R","beta_override":{"A-L":["out","w"],"B-R":["out","z"]}},
+    "deferred":{"stock":"double","probe_half":"C-L"}
+  }
+}
