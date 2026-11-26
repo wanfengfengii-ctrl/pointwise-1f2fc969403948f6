@@ -1,8 +1,11 @@
+"""Apply one physical attachment to a booklet."""
+
 from dataclasses import dataclass
 
 from bind.eligibility import assess_next_placement
 from bind.intake import IntakeStore
 from bind.jobs import BindingJob, JobStore, PlacementFact
+from bind.measurement import MeasurementStore, remaining_readings
 from workbench import Problem
 
 
@@ -32,7 +35,10 @@ def place_half(db, job_id, half_id, direction):
     if material is None:
         raise Problem('unknown_half', _PLACEMENT_ERRORS['unknown_half'], 409)
     proposed = PlacementFact(len(facts) + 1, half_id, material['slot'], direction)
-    decision = assess_next_placement(received, facts, proposed)
+    remaining = None
+    if received.is_ambiguous:
+        remaining = remaining_readings(received, MeasurementStore(db).list(job_id))
+    decision = assess_next_placement(received, facts, proposed, remaining)
     if not decision.allowed:
         raise Problem(decision.code, _PLACEMENT_ERRORS[decision.code], 409)
     updated = jobs.append_placement(job, proposed, complete=decision.complete)

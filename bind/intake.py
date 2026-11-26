@@ -2,7 +2,7 @@ import json
 import sqlite3
 from dataclasses import dataclass
 
-from bind.eligibility import can_extend
+from assembly import assess_strategy, can_extend
 from workbench import Problem, json_text, object_value, positive_integer, text
 
 
@@ -14,6 +14,16 @@ class ReceivedPackage:
 
     def by_half(self):
         return {entry['half_id']: entry for entry in self.snapshot['materials']}
+
+    @property
+    def is_ambiguous(self):
+        return self.snapshot['version'] == 2
+
+    def readings(self):
+        return self.snapshot.get('readings', [])
+
+    def probes(self):
+        return self.snapshot.get('probes', [])
 
 
 def _bad_package(message):
@@ -60,6 +70,15 @@ def _read_materials(package, batch_id, plate_id, slots):
     return materials, parents
 
 
+def _read_slots(slots):
+    if not isinstance(slots, list) or not slots or len(slots) % 2:
+        raise _bad_package('The package requires complete dual-cut folios')
+    expected = [f'{folio}-{cut}' for folio in range(1, len(slots) // 2 + 1) for cut in ('left', 'right')]
+    if slots != expected:
+        raise _bad_package('The physical cut slots are out of order')
+    return slots
+
+
 def _read_choice(value, materials, slot):
     if not isinstance(value, list) or len(value) != 2:
         raise _bad_package('A join endpoint needs a half id and a direction')
@@ -70,38 +89,99 @@ def _read_choice(value, materials, slot):
     return half, direction
 
 
+def _read_readings(entries, materials, slot_list):
+    if not isinstance(entries, list) or not 2 <= len(entries) <= 4:
+        raise _bad_package('An ambiguous package needs two to four candidate readings')
+    readings = []
+    seen = set()
+    for entry in entries:
+        row = object_value(entry, 'bad_package')
+        if set(row) != {'reading_id', 'joins'}:
+            raise _bad_package('A reading needs exactly reading_id and joins')
+        reading_id = text(row['reading_id'], 'reading_id', 'bad_package')
+        if reading_id in seen:
+            raise _bad_package('Repeated reading id')
+        seen.add(reading_id)
+        joins = row['joins']
+        if not isinstance(joins, list) or len(joins) != len(slot_list) - 1:
+            raise _bad_package('A reading needs one join layer per boundary')
+        for index, pairs in enumerate(joins):
+            if not isinstance(pairs, list):
+                raise _bad_package('A join layer must be a list of pairs')
+            for pair in pairs:
+                if not isinstance(pair, list) or len(pair) != 2:
+                    raise _bad_package('A join must name both adjoining choices')
+                _read_choice(pair[0], materials, slot_list[index])
+                _read_choice(pair[1], materials, slot_list[index + 1])
+        readings.append({'reading_id': reading_id, 'joins': joins})
+    return readings
+
+
+def _read_probes(entries, materials, reading_ids):
+    if not isinstance(entries, list) or len(entries) > 4:
+        raise _bad_package('At most four probes may be registered')
+    probes = []
+    seen = set()
+    for entry in entries:
+        row = object_value(entry, 'bad_package')
+        if set(row) != {'probe_id', 'half_id', 'values'}:
+            raise _bad_package('A probe needs exactly probe_id, half_id and values')
+        probe_id = text(row['probe_id'], 'probe_id', 'bad_package')
+        if probe_id in seen:
+            raise _bad_package('Repeated probe id')
+        seen.add(probe_id)
+        half_id = text(row['half_id'], 'half_id', 'bad_package')
+        if half_id not in materials:
+            raise _bad_package('A probe must sit on a delivered cut')
+        values = row['values']
+        if not isinstance(values, dict) or set(values) != reading_ids:
+            raise _bad_package('Probe values must name every candidate reading exactly once')
+        probes.append({'probe_id': probe_id, 'half_id': half_id,
+                       'values': {reading: text(value, 'value', 'bad_package')
+                                  for reading, value in values.items()}})
+    return probes
+
+
 def _validate_package(batch_id, value):
     package = object_value(value, 'bad_package')
-    if set(package) != {'version', 'batch_id', 'plate_id', 'slots', 'materials', 'joins'}:
+    version = package.get('version')
+    if type(version) is not int or version not in (1, 2):
+        raise _bad_package('The fixed package has the wrong version')
+    expected_fields = ({'version', 'batch_id', 'plate_id', 'slots', 'materials', 'joins'} if version == 1
+                       else {'version', 'batch_id', 'plate_id', 'slots', 'materials', 'readings', 'probes'})
+    if set(package) != expected_fields:
         raise _bad_package('Wrong package fields')
-    if type(package['version']) is not int or package['version'] != 1 or package['batch_id'] != batch_id:
-        raise _bad_package('The fixed package has the wrong version or batch')
+    if package['batch_id'] != batch_id:
+        raise _bad_package('The fixed package has the wrong batch')
     plate_id = positive_integer(package['plate_id'], 'plate_id', 'bad_package')
-    slots = package['slots']
-    if not isinstance(slots, list) or not slots or len(slots) % 2:
-        raise _bad_package('The package requires complete dual-cut folios')
-    expected = [f'{folio}-{cut}' for folio in range(1, len(slots) // 2 + 1) for cut in ('left', 'right')]
-    if slots != expected:
-        raise _bad_package('The physical cut slots are out of order')
+    slots = _read_slots(package['slots'])
     materials, parents = _read_materials(package, batch_id, plate_id, set(slots))
-    joins = package['joins']
-    if not isinstance(joins, list) or len(joins) != len(slots) - 1:
-        raise _bad_package('The package needs one join layer per boundary')
-    for index, pairs in enumerate(joins):
-        if not isinstance(pairs, list):
-            raise _bad_package('A join layer must be a list of pairs')
-        seen = set()
-        for pair in pairs:
-            if not isinstance(pair, list) or len(pair) != 2:
-                raise _bad_package('A join must name both adjoining choices')
-            left = _read_choice(pair[0], materials, slots[index])
-            right = _read_choice(pair[1], materials, slots[index + 1])
-            if (left, right) in seen:
-                raise _bad_package('Repeated join')
-            seen.add((left, right))
-    if not can_extend(package, {}):
-        raise _bad_package('No complete physical assembly is described by the package')
+    if version == 1:
+        joins = package['joins']
+        if not isinstance(joins, list) or len(joins) != len(slots) - 1:
+            raise _bad_package('The package needs one join layer per boundary')
+        for index, pairs in enumerate(joins):
+            if not isinstance(pairs, list):
+                raise _bad_package('A join layer must be a list of pairs')
+            seen = set()
+            for pair in pairs:
+                if not isinstance(pair, list) or len(pair) != 2:
+                    raise _bad_package('A join must name both adjoining choices')
+                left = _read_choice(pair[0], materials, slots[index])
+                right = _read_choice(pair[1], materials, slots[index + 1])
+                if (left, right) in seen:
+                    raise _bad_package('Repeated join')
+                seen.add((left, right))
+        if not can_extend(slots, package['joins'], {}):
+            raise _bad_package('No complete physical assembly is described by the package')
+        return materials, parents
+    readings = _read_readings(package['readings'], materials, slots)
+    probes = _read_probes(package['probes'], materials, {reading['reading_id'] for reading in readings})
+    if not assess_strategy(slots, materials, readings, probes, frozenset(),
+                           [reading['reading_id'] for reading in readings]):
+        raise _bad_package('The package cannot be finished from its physical empty state')
     return materials, parents
+
 
 
 class IntakeStore:

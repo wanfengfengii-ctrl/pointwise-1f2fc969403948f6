@@ -142,6 +142,30 @@ def feature(directory, case, reading='beta'):
     return {'case': case, **observed, 'after_measurement': measured, 'recovered_receipt': recovered}
 
 
+def demo_mode():
+    """Show the covered case: refused first placement, measurement, then finish."""
+    with TemporaryDirectory(prefix='backmarks-demo-') as directory:
+        result = feature(Path(directory), 'covered', 'beta')
+    first = result['rejected_first_placement']
+    receipt = result['recovered_receipt']
+    print(json.dumps({
+        'refused_first_placement': {
+            'half_id': 'A-L', 'direction': 'upright',
+            'error': first['error'], 'message': first['message'],
+        },
+        'measurement': result['after_measurement']['measurements'],
+        'remaining_readings_after_measurement': result['after_measurement']['remaining_readings'],
+        'receipt': {
+            'receipt_id': receipt['receipt_id'],
+            'job_id': receipt['job_id'],
+            'halves': [{'half_id': item['half_id'], 'direction': item['direction'],
+                        'origin': item['origin']} for item in receipt['halves']],
+            'measurements': receipt['measurements'],
+        },
+        'reopened_receipt_matches': True,
+    }, ensure_ascii=False, indent=2))
+
+
 def seed_v1(directory):
     directory.mkdir(parents=True, exist_ok=True)
     sample = load_sample()
@@ -189,6 +213,9 @@ def main():
         with TemporaryDirectory(prefix='backmarks-v1-') as directory:
             seed_v1(Path(directory))
             read_v1(Path(directory))
+        return
+    if args.mode == 'demo':
+        demo_mode()
         return
     cases = [('covered', 'beta')]
     if args.mode == 'verify':

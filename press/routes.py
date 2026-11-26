@@ -2,6 +2,7 @@ from dataclasses import asdict
 
 from edition.revisions import RevisionStore
 from edition.routes import handle_get_revision, handle_register_revision
+from press.backmarks import BackmarkStore, register_backmarks
 from press.batches import BatchStore
 from press.dispatch import issue_package
 from press.sheets import build_printed_sheet
@@ -11,13 +12,14 @@ from workbench import Problem, database, json_server, positive_integer, query_id
 
 
 def _batch_payload(batch):
-    return {
+    payload = {
         'batch_id': batch.batch_id,
         'plate_id': batch.plate_id,
         'sheets': [asdict(sheet) for sheet in batch.sheets],
         'rejections': [asdict(rejection) for rejection in batch.rejections],
         'sealed': batch.package is not None,
     }
+    return payload
 
 
 def handle_register_sheet(db, body):
@@ -55,6 +57,7 @@ def serve_press_workbench(path, port=8701):
         RevisionStore(db).initialize()
         PlateStore(db).initialize()
         BatchStore(db).initialize()
+        BackmarkStore(db).initialize()
     routes = {
         ('POST', '/edition/revisions'): handle_register_revision,
         ('GET', '/edition/revisions'): handle_get_revision,
@@ -62,6 +65,7 @@ def serve_press_workbench(path, port=8701):
         ('POST', '/proof/freeze'): handle_freeze_proof,
         ('GET', '/proof/plates'): handle_get_plate,
         ('POST', '/press/sheets'): handle_register_sheet,
+        ('POST', '/press/backmarks'): register_backmarks,
         ('POST', '/press/rejections'): handle_reject_sheet,
         ('POST', '/press/packages'): handle_dispatch,
         ('GET', '/press/batches'): _get_batch,
